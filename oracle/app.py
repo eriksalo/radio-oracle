@@ -1012,7 +1012,7 @@ class OracleApp:
                         self.leds.set_mode(self._led_before_pause)
                     self._led_before_pause = None
                     return False
-                if audio.speech_playing(grace=_SENTENCE_GAP_S):
+                if audio.speech_pausable(grace=_SENTENCE_GAP_S):
                     logger.info("Button press while talking — paused")
                     self._led_before_pause = self.leds.mode
                     audio.pause_speech()

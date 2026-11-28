@@ -407,6 +407,16 @@ _pause_req = threading.Event()
 _pause_cue: tuple[np.ndarray, int] | None = None
 
 
+# Whether the clip playing now (or the last one) can be paused at all: a
+# chime has nobody reading the button, so a press during it is not a pause.
+_pausable = False
+
+
+def speech_pausable(grace: float = 0.0) -> bool:
+    """speech_playing(), but only for clips a button press can pause."""
+    return _pausable and speech_playing(grace)
+
+
 def set_pause_cue(audio: np.ndarray | None, sample_rate: int | None = None) -> None:
     """The spoken "Paused." clip (synthesized once by the app)."""
     global _pause_cue
@@ -465,7 +475,7 @@ def play_audio(
     *text* is what the clip says, when the caller knows it."""
     import time
 
-    global _playing_text, _last_text, _last_text_end
+    global _playing_text, _last_text, _last_text_end, _pausable
     src_sr = sample_rate or settings.audio_sample_rate
     out, dst_sr = _resample_to_playback(audio, src_sr)
 
@@ -477,6 +487,7 @@ def play_audio(
 
     with _speaker_lock:
         _playing_text = text.lower()
+        _pausable = should_abort is not None
         _playing.set()
         try:
             while True:

@@ -190,7 +190,7 @@ removed). What that changes relative to the description above:
 - Saying the wake word while the radio is answering stops it and opens
   the mic again (`ORACLE_VOICE_BARGE_IN`, default on). The button does the
   same and is the reliable one while the speaker is loud.
-- `ORACLE_SPEAKER_MAX_VOLUME_PCT` (default 60) is the sink volume at
+- `ORACLE_SPEAKER_MAX_VOLUME_PCT` (default 80) is the sink volume at
   full knob. With the speaker fitted 2026-11-27 the on-chip echo
   canceller holds to 65 % and is lost at 70 % (table in
   `firmware/README.md`), so going higher trades the top of the knob for

@@ -197,7 +197,11 @@ class OracleSettings(BaseSettings):
     # word cannot be heard over playback. 100 % for 5 s did not reset the
     # board. Numbers in firmware/README.md; re-measure after any speaker
     # or enclosure change.
-    speaker_max_volume_pct: int = 60
+    # Erik, 2026-11-28: 60 was too quiet at full knob, so the ceiling is 80
+    # again. The top fifth of the knob (above ~80 % of its travel = 65 %
+    # sink volume) is therefore louder than the canceller can follow: no
+    # wake word over playback up there.
+    speaker_max_volume_pct: int = 80
 
     # RAG
     chroma_path: Path = Path("data/chroma")

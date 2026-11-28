@@ -171,7 +171,7 @@ def test_short_press_while_talking_pauses_and_the_next_one_carries_on(monkeypatc
     app.leds.mode = "q_speak"
     app._begin_turn()
     check = app._make_turn_abort()
-    monkeypatch.setattr(audio, "speech_playing", lambda grace=0.0: True)
+    monkeypatch.setattr(audio, "speech_pausable", lambda grace=0.0: True)
 
     app.press()
     assert check() is False  # a pause is not an abort
@@ -186,7 +186,7 @@ def test_long_press_while_talking_stops_the_turn(monkeypatch):
     app = _App(_Player(), held=True)
     app._begin_turn()
     check = app._make_turn_abort()
-    monkeypatch.setattr(audio, "speech_playing", lambda grace=0.0: True)
+    monkeypatch.setattr(audio, "speech_pausable", lambda grace=0.0: True)
     app.press("long")
     assert check() and check()
     assert not audio.speech_paused()
@@ -196,7 +196,7 @@ def test_press_while_the_mic_is_open_cancels_the_turn(monkeypatch):
     app = _App(_Player(), held=True)
     app._begin_turn()
     check = app._make_turn_abort()
-    monkeypatch.setattr(audio, "speech_playing", lambda grace=0.0: False)
+    monkeypatch.setattr(audio, "speech_pausable", lambda grace=0.0: False)
     app.press()
     assert check()
     assert not audio.speech_paused()
@@ -308,3 +308,15 @@ def test_silent_relisten_keeps_what_the_turn_already_did():
     )
     book = DispatchResult("reader", resume_channel=False, reader_query="moby dick")
     assert OracleApp._keep_earlier(played, book, "radio") is book  # a real new request wins
+
+
+def test_a_chime_is_not_talking(monkeypatch):
+    """2026-11-28: a press during the wake chime was taken as a pause."""
+    seen: list[bool] = []
+    monkeypatch.setattr(
+        audio, "_stream_play", lambda o, sr, ab: seen.append(audio.speech_pausable())
+    )
+    monkeypatch.setattr(audio, "_resample_to_playback", lambda a, sr: (a, sr))
+    audio.play_audio(np.zeros(10, dtype=np.float32), 16000)  # chime: no abort check
+    audio.play_audio(np.zeros(10, dtype=np.float32), 16000, should_abort=lambda: False)
+    assert seen == [False, True]
