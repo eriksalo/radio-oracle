@@ -129,13 +129,7 @@ class OracleApp:
                 # listen" — but only while the radio is actually speaking
                 # (never while it records), and never when the speaker
                 # itself just said the word.
-                from oracle import audio
-
-                if (
-                    self._barge_armed
-                    and audio.speech_playing()
-                    and not audio.speaker_said(settings.wake_word)
-                ):
+                if self._barge_allowed():
                     logger.info("Wake word over speech — barge-in")
                     self._barge.set()
                 return
@@ -156,6 +150,27 @@ class OracleApp:
         from oracle import audio
 
         audio.set_preroll_source(self._wakeword.audio_since_time)
+
+    def _barge_allowed(self) -> bool:
+        """Does a wake-word detection inside a voice turn count as "stop
+        talking and listen"? Only while the radio is speaking, never on its
+        own voice saying the word — and never while music is also coming
+        out of the speaker. 2026-11-23: "Playing Nah Neh Nah, Vaya Con
+        Dios." spoken over the AM tuning sound of the album it had just
+        started scored 0.76 with nobody talking; the radio chimed and
+        listened to its own music. Answers are spoken with the music
+        paused, so barge-in still works where it is useful."""
+        from oracle import audio
+
+        if not (self._barge_armed and audio.speech_playing()):
+            return False
+        if audio.speaker_said(settings.wake_word):
+            return False
+        player = self._player
+        if player is not None and player.is_playing and not player.is_paused:
+            logger.info("Wake word heard over speech and music — not a barge-in")
+            return False
+        return True
 
     def _begin_turn(self) -> None:
         """Enter a voice turn. With voice barge-in the detector keeps

@@ -67,6 +67,7 @@ class _App:
     _end_turn = _O._end_turn
     _barged_in = _O._barged_in
     _make_turn_abort = _O._make_turn_abort
+    _barge_allowed = _O._barge_allowed
     _clear_speech_pause = _O._clear_speech_pause
 
     def __init__(self):
@@ -76,6 +77,7 @@ class _App:
         self._in_turn = False
         self._barge_armed = False
         self._barge = threading.Event()
+        self._player = None
         self._wakeword = SimpleNamespace(
             muted=False,
             mute=lambda: setattr(self._wakeword, "muted", True),
@@ -118,3 +120,44 @@ def test_abort_made_outside_a_turn_does_not_arm_barge_in():
     app = _App()
     app._make_turn_abort()  # the power-on welcome does this, detector muted
     assert not app._barge_armed
+
+
+def _speaking(monkeypatch, text: str = "the river ran slow."):
+    monkeypatch.setattr(audio, "speech_playing", lambda grace=0.0: True)
+    monkeypatch.setattr(audio, "speaker_said", lambda w: w in text)
+
+
+def test_wake_word_over_an_answer_is_a_barge_in(monkeypatch):
+    from types import SimpleNamespace
+
+    app = _App()
+    app._begin_turn()
+    app._make_turn_abort()
+    _speaking(monkeypatch)
+    assert app._barge_allowed()
+    # Music paused for the answer: still a barge-in.
+    app._player = SimpleNamespace(is_playing=True, is_paused=True)
+    assert app._barge_allowed()
+
+
+def test_wake_word_over_speech_and_music_is_not_a_barge_in(monkeypatch):
+    """2026-11-23: "Playing Nah Neh Nah" over the album's tuning sound."""
+    from types import SimpleNamespace
+
+    app = _App()
+    app._begin_turn()
+    app._make_turn_abort()
+    _speaking(monkeypatch, "playing nah neh nah, vaya con dios.")
+    app._player = SimpleNamespace(is_playing=True, is_paused=False)
+    assert not app._barge_allowed()
+
+
+def test_no_barge_in_on_the_radios_own_wake_word_or_outside_speech(monkeypatch):
+    app = _App()
+    app._begin_turn()
+    app._make_turn_abort()
+    _speaking(monkeypatch, "i am the librarian.")
+    assert not app._barge_allowed()
+    monkeypatch.setattr(audio, "speech_playing", lambda grace=0.0: False)
+    monkeypatch.setattr(audio, "speaker_said", lambda w: False)
+    assert not app._barge_allowed()
